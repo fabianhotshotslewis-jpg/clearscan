@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CLEARSCAN OCR</title>
+<meta name="claude:search" content="A free OCR reader that turns scanned PDF documents such as contracts and bills of quantities into editable text and Word files, with no page limits. The person opens a PDF, reads all pages on their own device, reviews uncertain words highlighted in yellow beside the page image, and exports a .docx with tables. Clean blue and white workspace, similar to ABBYY FineReader or Adobe Acrobat OCR.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Spectral:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0e18);--ink:light-dark(#14110f,#ecebf5);--mut:light-dark(#5b5f6b,#a4a8b8);--line:light-dark(#d9dbe2,#2c2f45);--pane:light-dark(#f3f4f7,#161828);--blue:#1d2bd8;--blueT:light-dark(#1d2bd8,#9aa3ff);--low:light-dark(#ffe45c,#7a6400);--lowInk:light-dark(#3a2e00,#fff3b0);--ok:light-dark(#0f7a3d,#5fd38f);--okBg:light-dark(#d6f5e1,#123a24);--warn:light-dark(#8a5a00,#ffcf6b);--warnBg:light-dark(#ffeeb8,#3d2f08);--bad:light-dark(#b3261e,#ff8a80);--badBg:light-dark(#fde2df,#3d1512)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+button,select,input{font:inherit;font-size:16px}
+button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;font-weight:500}
+button:focus-visible,select:focus-visible,input:focus-visible,[contenteditable]:focus-visible{outline:3px solid var(--blueT);outline-offset:2px}
+button.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+button:disabled{opacity:.5;cursor:default}
+select,input[type=number],input[type=search]{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg);color:var(--ink)}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--blue);color:#fff}
+header .in{max-width:1400px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header h1{font:500 24px/1.05 Spectral,serif;margin:0;flex:1;letter-spacing:.5px}
+header h1 small{display:block;font:400 13px Inter,sans-serif;opacity:.85;letter-spacing:0}
+header button{background:#fff;color:var(--blue);border-color:#fff}
+header button.ghost{background:transparent;color:#fff;border-color:#ffffff80}
+</style>
+<header><div class="in">
+<h1>CLEARSCAN OCR<small>Scanned PDF to text and Word, no page limits</small></h1>
+<button id="bOpen">Open PDF</button>
+<button class="ghost" id="bSet">Settings</button>
+<button class="ghost" id="bHelp">How to use</button>
+<input type="file" id="fIn" accept="application/pdf,.pdf" class="hide">
+</div></header>
+
+<style>
+#empty{max-width:1400px;margin:0 auto;padding:24px 16px}
+#drop{border:2px dashed var(--blueT);border-radius:16px;min-height:52vh;display:grid;place-items:center;text-align:center;padding:24px;background:var(--pane)}
+#drop h2{font:500 40px/1.05 Spectral,serif;margin:0 0 12px}
+#drop p{color:var(--mut);max-width:560px;margin:0 auto 20px}
+#drop.over{background:light-dark(#e6e9ff,#1c2050)}
+#engine{margin-top:14px;font-size:14px;color:var(--mut)}
+</style>
+<section id="empty">
+<div id="drop">
+<div>
+<h2>Open a scanned PDF</h2>
+<p>Contracts, BOQs, letters. Every page is read on this device, so there are no page limits and your files stay private.</p>
+<button class="pri" id="bOpen2">Choose PDF file</button>
+<div id="engine">Drop a file here, or choose one.</div>
+</div>
+</div>
+</section>
+
+<style>
+#work{max-width:1400px;margin:0 auto;padding:12px 16px 40px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}
+.bar .grow{flex:1}
+#fname{font-weight:600;overflow-wrap:anywhere}
+#fmeta{color:var(--mut);font-size:14px}
+.rng{display:flex;align-items:center;gap:6px;font-size:14px}
+.rng input{width:84px}
+#prog{height:12px;background:var(--pane);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+#progF{height:100%;width:0;background:var(--blue);transition:width .3s}
+#stat{font-size:14px;color:var(--mut);margin:6px 0 10px}
+#chips{display:flex;flex-wrap:wrap;gap:4px;max-height:132px;overflow:auto;padding:2px;margin-bottom:12px}
+.chip{min-height:30px;min-width:38px;padding:0 6px;font-size:13px;border-radius:6px;background:var(--pane);border:1px solid var(--line);color:var(--ink);font-weight:500}
+.chip.wk{background:var(--blue);color:#fff;border-color:var(--blue)}
+.chip.dn{background:var(--okBg);color:var(--ok);border-color:var(--ok)}
+.chip.lw{background:var(--warnBg);color:var(--warn);border-color:var(--warn)}
+.chip.er{background:var(--badBg);color:var(--bad);border-color:var(--bad)}
+.chip.rv{background:var(--ok);color:#fff;border-color:var(--ok)}
+.chip.cur{outline:3px solid var(--ink);outline-offset:1px}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--mut);margin:-4px 0 12px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px;border:1px solid var(--line)}
+</style>
+<section id="work" class="hide">
+<div class="bar">
+<div class="grow"><div id="fname"></div><div id="fmeta"></div></div>
+<div class="rng">Pages <input type="number" id="pFrom" min="1" value="1" aria-label="From page"> to <input type="number" id="pTo" min="1" value="1" aria-label="To page"></div>
+<button class="pri" id="bStart">Read pages</button>
+<button id="bPause" class="hide">Pause</button>
+</div>
+<div id="prog"><div id="progF"></div></div>
+<div id="stat">Ready.</div>
+<div id="chips" role="list" aria-label="Pages"></div>
+<div class="legend"><span><i style="background:var(--pane)"></i>Not read</span><span><i style="background:var(--blue)"></i>Reading</span><span><i style="background:var(--okBg)"></i>Read</span><span><i style="background:var(--warnBg)"></i>Needs review</span><span><i style="background:var(--ok)"></i>Reviewed</span></div>
+
+<style>
+.srch{display:flex;gap:8px;margin-bottom:10px}
+.srch input{flex:1}
+#sres{max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-bottom:12px}
+#sres button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;font-weight:400;font-size:14px;padding:8px 12px;min-height:44px;background:var(--bg)}
+#sres b{color:var(--blueT)}
+mark{background:var(--low);color:var(--lowInk)}
+</style>
+<div class="srch"><input type="search" id="q" placeholder="Search all read pages, e.g. retention" aria-label="Search"><button id="bQ">Search</button></div>
+<div id="sres" class="hide"></div>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
+.pane{border:1px solid var(--line);border-radius:12px;background:var(--pane);overflow:hidden}
+.ph{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--bg)}
+.ph .grow{flex:1;font-weight:600}
+#view{position:relative;max-height:80vh;overflow:auto;background:#888}
+#vwrap{position:relative;margin:0 auto}
+#vcan{display:block;width:100%;height:auto;background:#fff}
+#hl{position:absolute;border:3px solid #ff2e7e;background:#ff2e7e22;pointer-events:none;border-radius:3px}
+#ed{background:var(--bg);color:var(--ink);padding:14px 16px;max-height:80vh;overflow:auto;font-size:16px}
+#ed p{margin:0 0 10px;padding:2px 4px;border-radius:4px;white-space:pre-wrap}
+#ed p:focus{background:light-dark(#eef0ff,#1a1d3a)}
+#ed .low{background:var(--low);color:var(--lowInk);border-radius:3px;cursor:pointer;padding:0 1px}
+#pinfo{font-size:13px;color:var(--mut);padding:6px 16px;border-top:1px solid var(--line);background:var(--bg)}
+.tw{overflow-x:auto}
+table.boq{border-collapse:collapse;width:100%;font-size:14px}
+table.boq td{border:1px solid var(--line);padding:4px 6px;vertical-align:top}
+table.boq tr.hd td{font-weight:600;background:var(--pane)}
+table.boq td.num{text-align:right;white-space:nowrap}
+table.boq tr.chk td{background:var(--badBg)}
+table.boq tr.chk td:last-child::after{content:" check" attr(data-s);color:var(--bad);font-size:12px;font-weight:600}
+.empty{color:var(--mut);padding:30px 10px;text-align:center}
+.badge{font-size:12px;font-weight:600;padding:3px 8px;border-radius:6px;background:var(--pane);border:1px solid var(--line)}
+</style>
+<div class="main">
+<div class="pane">
+<div class="ph"><button id="bPrev" aria-label="Previous page">&#8592;</button><div class="grow" id="vtitle">Page 1</div><button id="bNext" aria-label="Next page">&#8594;</button><button id="bZoom">Zoom</button></div>
+<div id="view"><div id="vwrap"><canvas id="vcan"></canvas><div id="hl" class="hide"></div></div></div>
+</div>
+<div class="pane">
+<div class="ph"><span class="grow">Text</span><span class="badge" id="mbadge">Auto</span>
+<select id="mode" aria-label="Page layout"><option value="auto">Auto layout</option><option value="text">Force text</option><option value="table">Force table</option></select>
+<button id="bRe">Re-read</button><button id="bCopy">Copy</button><button id="bRev">Mark reviewed</button></div>
+<div id="ed"><div class="empty">This page hasn't been read yet. Press Read pages.</div></div>
+<div id="pinfo"></div>
+</div>
+</div>
+
+<style>
+#exp{margin-top:16px;border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+#exp h3{margin:0 0 8px;font:500 22px/1.1 Spectral,serif}
+.opts{display:flex;flex-wrap:wrap;gap:6px 20px;margin-bottom:12px;font-size:15px}
+.opts label{display:flex;gap:8px;align-items:center;min-height:36px}
+.opts input{width:20px;height:20px}
+#emsg{font-size:14px;color:var(--mut);margin-top:8px}
+</style>
+<div id="exp">
+<h3>Export</h3>
+<div class="opts">
+<label><input type="checkbox" id="oTab" checked> Tables as Word tables</label>
+<label><input type="checkbox" id="oLow" checked> Mark uncertain words yellow</label>
+<label><input type="checkbox" id="oMark" checked> Page markers</label>
+<label><input type="checkbox" id="oImg"> Include page images</label>
+</div>
+<div class="bar">
+<button class="pri" id="bDocx">Export Word (.docx)</button>
+<button id="bTxt">Export text (.txt)</button>
+<button id="bCopyAll">Copy all text</button>
+</div>
+<div id="emsg">Exports every page that has been read, in page order, using your corrections.</div>
+</div>
+</section>
+
+<style>
+.ov{position:fixed;inset:0;background:#000a;display:grid;place-items:center;padding:16px;z-index:9}
+.dlg{background:var(--bg);color:var(--ink);border-radius:14px;max-width:620px;width:100%;max-height:88vh;overflow:auto;padding:18px 20px}
+.dlg h3{font:500 26px/1.1 Spectral,serif;margin:0 0 12px}
+.dlg h4{margin:16px 0 4px;font-size:16px}
+.dlg p,.dlg li{font-size:15px;color:var(--ink)}
+.dlg .row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.dlg .row span{font-size:15px}
+.dlg .row small{display:block;color:var(--mut);font-size:13px}
+.dlg .row input[type=checkbox]{width:22px;height:22px}
+.dlg .end{display:flex;justify-content:flex-end;margin-top:14px}
+</style>
+<div class="ov hide" id="dSet"><div class="dlg" role="dialog" aria-label="Settings">
+<h3>Settings</h3>
+<div class="row"><span>Scan resolution<small>300 DPI suits most scans. 400 helps tiny print but is slower.</small></span><select id="sDpi"><option>200</option><option selected>300</option><option>400</option></select></div>
+<div class="row"><span>Black and white cleanup<small>Fixes grey, faded or uneven scans</small></span><input type="checkbox" id="sBw" checked></div>
+<div class="row"><span>Straighten crooked pages</span><input type="checkbox" id="sDsk" checked></div>
+<div class="row"><span>Remove specks</span><input type="checkbox" id="sSpk" checked></div>
+<div class="row"><span>Remove table lines<small>Stops grid lines being read as | ] } characters</small></span><input type="checkbox" id="sLin" checked></div>
+<div class="row"><span>Construction fixes<small>m², m³, no., quantities next to units</small></span><input type="checkbox" id="sCon" checked></div>
+<div class="row"><span>Uncertain word level<small>Words below this confidence are highlighted</small></span><select id="sThr"><option>60</option><option selected>70</option><option>80</option><option>90</option></select></div>
+<div class="row"><span>Pages read at once<small>More is faster on a computer, heavier on a phone</small></span><select id="sWk"><option value="0" selected>Auto</option><option>1</option><option>2</option><option>3</option><option>4</option></select></div>
+<div class="end"><button class="pri" data-close="dSet">Done</button></div>
+</div></div>
+
+<div class="ov hide" id="dHelp"><div class="dlg" role="dialog" aria-label="How to use">
+<h3>How to use</h3>
+<h4>1. Open a PDF</h4><p>Press Open PDF and pick a scanned file. The first time, the reading engine loads (about 13 MB), which can take a minute on mobile data.</p>
+<h4>2. Read the pages</h4><p>Choose a page range and press Read pages. Each page is cleaned (sharpened to black and white, straightened, specks and table lines removed), then read. You can pause and come back later: finished pages are saved in this browser, and opening the same file again picks up where you left off. Keep the screen on while it works.</p>
+<h4>3. Review</h4><p>Tap a page number to see the page image beside its text. Words the reader is unsure of are yellow. Tap a yellow word to see where it is on the page, then type the correction straight into the text. In tables, rows where Qty × Rate doesn't match Amount (or Qty is missing) are shown in red, with the quantity that Amount ÷ Rate gives, which usually points to the misread figure. Press Mark reviewed when a page is checked.</p>
+<h4>4. Layout</h4><p>Pages with ruled tables, such as BOQs, are read as tables automatically. If a page comes out wrong, set Force text or Force table and press Re-read.</p>
+<h4>5. Export</h4><p>Export Word creates a .docx with paragraphs, tables and page breaks. Turn on Include page images to put each scanned page above its text. Export text and Copy all text give plain text.</p>
+<h4>Tips</h4><ul><li>Large documents read much faster on a computer.</li><li>Use Search to find a clause or figure across all read pages.</li><li>Handwriting, stamps and very poor faxes will still need checking.</li></ul>
+<div class="end"><button class="pri" data-close="dHelp">Close</button></div>
+</div></div>
+
+<script src="lib/pdf.min.js"></script>
+<script src="lib/tesseract.min.js"></script>
+<script src="lib/jszip.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const abs=p=>new URL(p,location.href).href;
+const S={pdf:null,key:'',name:'',n:0,res:[],st:[],cur:1,run:false,pause:false,workers:[],times:[],zoom:false,over:{},term:'',lastHdr:null};
+const SET={dpi:300,bw:true,dsk:true,spk:true,lin:true,con:true,thr:70,wk:0};
+try{Object.assign(SET,JSON.parse(localStorage.getItem('cs_set')||'{}'))}catch(e){}
+const setIds={dpi:'sDpi',bw:'sBw',dsk:'sDsk',spk:'sSpk',lin:'sLin',con:'sCon',thr:'sThr',wk:'sWk'};
+for(const k in setIds){const el=$(setIds[k]);if(el.type==='checkbox')el.checked=SET[k];else el.value=String(SET[k]);
+el.onchange=()=>{SET[k]=el.type==='checkbox'?el.checked:Number(el.value);try{localStorage.setItem('cs_set',JSON.stringify(SET))}catch(e){}if(k==='thr')renderEd()}}
+
+try{pdfjsLib.GlobalWorkerOptions.workerSrc=abs('lib/pdf.worker.min.js')}catch(e){}
+
+let db=null;
+function idb(){return new Promise(r=>{try{const q=indexedDB.open('clearscan',1);q.onupgradeneeded=()=>q.result.createObjectStore('pages');q.onsuccess=()=>{db=q.result;r(db)};q.onerror=()=>r(null)}catch(e){r(null)}})}
+async function savePage(n){try{if(!db)await idb();if(!db)return;db.transaction('pages','readwrite').objectStore('pages').put(S.res[n-1],S.key+'#'+String(n).padStart(5,'0'))}catch(e){}}
+async function loadPages(){try{if(!db)await idb();if(!db)return[];return await new Promise(r=>{const out=[];const q=db.transaction('pages').objectStore('pages').openCursor(IDBKeyRange.bound(S.key+'#',S.key+'#￿'));q.onsuccess=()=>{const c=q.result;if(c){out.push([parseInt(c.key.split('#').pop(),10),c.value]);c.continue()}else r(out)};q.onerror=()=>r(out)})}catch(e){return[]}}
+
+const show=(id,on)=>$(id).classList.toggle('hide',!on);
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>show(b.dataset.close,false));
+document.querySelectorAll('.ov').forEach(o=>o.onclick=e=>{if(e.target===o)show(o.id,false)});
+$('bSet').onclick=()=>show('dSet',true);$('bHelp').onclick=()=>show('dHelp',true);
+$('bOpen').onclick=$('bOpen2').onclick=()=>$('fIn').click();
+$('fIn').onchange=e=>{const f=e.target.files[0];if(f)openFile(f);e.target.value=''};
+const dz=$('drop');
+dz.ondragover=e=>{e.preventDefault();dz.classList.add('over')};dz.ondragleave=()=>dz.classList.remove('over');
+dz.ondrop=e=>{e.preventDefault();dz.classList.remove('over');const f=e.dataTransfer.files[0];if(f)openFile(f)};
+
+async function openFile(f){
+if(S.run){S.pause=true}
+$('engine').textContent='Opening '+f.name+'…';
+try{
+const buf=await f.arrayBuffer();
+S.pdf=await pdfjsLib.getDocument({data:new Uint8Array(buf)}).promise;
+}catch(e){$('engine').textContent='That file could not be opened as a PDF.';return}
+S.name=f.name;S.n=S.pdf.numPages;S.key=f.name+'|'+f.size+'|'+S.n;S.res=new Array(S.n).fill(null);S.st=new Array(S.n).fill('');S.over={};S.cur=1;
+const old=await loadPages();old.forEach(([n,v])=>{if(n>=1&&n<=S.n&&v){S.res[n-1]=v;S.st[n-1]='dn'}});
+show('empty',false);show('work',true);
+$('fname').textContent=f.name;
+$('pFrom').max=$('pTo').max=S.n;
+const first=S.res.findIndex(r=>!r);$('pFrom').value=first<0?1:first+1;$('pTo').value=S.n;
+updMeta();chips();go(1);
+$('stat').textContent=old.length?('Picked up where you left off: '+old.length+' of '+S.n+' pages already read.'):'Ready. Press Read pages to start.';
+}
+function doneCount(){return S.res.filter(Boolean).length}
+function updMeta(){$('fmeta').textContent=S.n+' pages · '+doneCount()+' read';$('progF').style.width=(doneCount()/S.n*100)+'%'}
+
+function chipCls(i){const r=S.res[i];if(S.st[i]==='wk')return'wk';if(S.st[i]==='er')return'er';if(!r)return'';if(r.rev)return'rv';return r.low>=12?'lw':'dn'}
+function chips(){$('chips').innerHTML=S.res.map((r,i)=>`<button class="chip ${chipCls(i)} ${i+1===S.cur?'cur':''}" role="listitem" data-p="${i+1}" aria-label="Page ${i+1}">${i+1}</button>`).join('')}
+$('chips').onclick=e=>{const b=e.target.closest('.chip');if(b)go(+b.dataset.p)};
+function chip(n){const b=$('chips').querySelector(`[data-p="${n}"]`);if(b)b.className='chip '+chipCls(n-1)+(n===S.cur?' cur':'')}
+
+let rtask=0;
+async function go(n){
+n=Math.max(1,Math.min(S.n,n));const prev=S.cur;S.cur=n;chip(prev);chip(n);
+$('vtitle').textContent='Page '+n+' of '+S.n;$('mode').value=S.over[n]||'auto';
+renderEd();$('hl').classList.add('hide');
+const my=++rtask;
+try{const pg=await S.pdf.getPage(n);if(my!==rtask)return;
+const w=$('view').clientWidth||600;const base=pg.getViewport({scale:1});
+const cssW=S.zoom?w*2:w;const sc=cssW*Math.min(devicePixelRatio||1,2)/base.width;
+const vp=pg.getViewport({scale:sc});const c=$('vcan');c.width=vp.width;c.height=vp.height;$('vwrap').style.width=cssW+'px';
+await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise}catch(e){}
+}
+$('bPrev').onclick=()=>go(S.cur-1);$('bNext').onclick=()=>go(S.cur+1);
+$('bZoom').onclick=()=>{S.zoom=!S.zoom;$('bZoom').textContent=S.zoom?'Fit':'Zoom';go(S.cur)};
+document.addEventListener('keydown',e=>{if(e.target.closest('[contenteditable],input,select'))return;if(!S.pdf)return;if(e.key==='ArrowLeft')go(S.cur-1);if(e.key==='ArrowRight')go(S.cur+1)});
+
+function wordsHtml(ws){return ws.map(w=>w.c<SET.thr?`<span class="low" data-o="${esc(w.t)}" data-c="${w.c}" data-b="${w.b?w.b.join(','):''}">${esc(w.t)}</span>`:esc(w.t)).join(' ')}
+function numOf(s){const v=parseFloat(String(s).replace(/[,\s]/g,''));return isFinite(v)?v:null}
+function cellTxt(ws){return ws.map(w=>w.t).join(' ')}
+function hdrMap(r){const m={};r.forEach((ws,i)=>{const t=cellTxt(ws).toLowerCase();if(/qty|quant/.test(t))m.q=i;else if(/rate/.test(t))m.r=i;else if(/amount|total/.test(t))m.a=i;else if(/unit/.test(t))m.u=i});return m}
+function findHdr(n){for(let k=n;k>=1;k--){const r=S.res[k-1];if(!r||r.mode!=='table')continue;if(r.hdr>=0){return{nc:r.rows[r.hdr].length,m:hdrMap(r.rows[r.hdr])}}}return null}
+function renderEd(){
+const r=S.res[S.cur-1];const ed=$('ed');
+$('bRev').textContent=r&&r.rev?'Reviewed':'Mark reviewed';
+if(!r){ed.innerHTML='<div class="empty">'+(S.st[S.cur-1]==='wk'?'Reading this page…':'This page hasn\'t been read yet. Press Read pages.')+'</div>';$('pinfo').textContent='';$('mbadge').textContent='—';return}
+$('mbadge').textContent=r.mode==='table'?'Table':'Text';
+if(r.mode==='table'){
+const h=findHdr(S.cur);const m=h&&h.nc===(r.rows[0]||[]).length?h.m:{};
+ed.innerHTML='<div class="tw"><table class="boq">'+r.rows.map((row,i)=>{
+let bad=false,sug='';if(m.q!=null&&m.r!=null&&m.a!=null&&i!==r.hdr){const q=numOf(cellTxt(row[m.q]||[])),ra=numOf(cellTxt(row[m.r]||[])),a=numOf(cellTxt(row[m.a]||[]));if(ra&&a!=null&&(q==null||Math.abs(q*ra-a)>Math.max(1,a*0.002))){bad=true;const v=Math.round(a/ra*100)/100;sug=' · qty '+v.toLocaleString()}}
+return`<tr class="${i===r.hdr?'hd':''} ${bad?'chk':''}">`+row.map((ws,j)=>`<td contenteditable="true" data-r="${i}" data-k="${j}" ${j===row.length-1&&bad?`data-s="${esc(sug)}"`:''} class="${/^[\d,.\s]+$/.test(cellTxt(ws))&&cellTxt(ws)?'num':''}">${wordsHtml(ws)}</td>`).join('')+'</tr>'}).join('')+'</table></div>';
+}else{
+ed.innerHTML=r.paras.map((p,i)=>`<p contenteditable="true" data-i="${i}">${wordsHtml(p)}</p>`).join('')||'<div class="empty">No text found on this page.</div>';
+}
+if(S.term)markAll(ed,S.term);
+const low=allWords(r).filter(w=>w.c<SET.thr).length;r.low=low;
+$('pinfo').textContent=`Confidence ${r.conf}% · ${low} uncertain word${low===1?'':'s'}${r.ang?` · straightened ${r.ang}°`:''}${r.rev?' · reviewed':''}`;
+}
+function allWords(r){return r.mode==='table'?r.rows.flat(2):r.paras.flat()}
+function parseEl(el){const out=[];const walk=n=>{for(const c of n.childNodes){if(c.nodeType===3){c.textContent.split(/\s+/).filter(Boolean).forEach(t=>out.push({t,c:100}))}else if(c.classList&&c.classList.contains('low')){const t=c.textContent.trim();if(!t)continue;if(t===c.dataset.o&&!/\s/.test(t))out.push({t,c:+c.dataset.c,b:c.dataset.b?c.dataset.b.split(',').map(Number):undefined});else t.split(/\s+/).forEach(x=>out.push({t:x,c:100}))}else if(c.nodeName==='BR'){}else walk(c)}};walk(el);return out}
+let svT;
+$('ed').addEventListener('input',e=>{const r=S.res[S.cur-1];if(!r)return;const el=e.target.closest('[contenteditable]');if(!el)return;
+if(el.dataset.i!=null)r.paras[+el.dataset.i]=parseEl(el);else r.rows[+el.dataset.r][+el.dataset.k]=parseEl(el);
+clearTimeout(svT);svT=setTimeout(()=>{savePage(S.cur);r.low=allWords(r).filter(w=>w.c<SET.thr).length;chip(S.cur)},600)});
+$('ed').addEventListener('focusout',e=>{if(e.target.closest('table.boq')){const sc=$('ed').scrollTop;renderEd();$('ed').scrollTop=sc}});
+$('ed').addEventListener('click',e=>{const s=e.target.closest('.low');if(!s||!s.dataset.b)return;const b=s.dataset.b.split(',').map(Number);const hl=$('hl');
+hl.style.left=(b[0]*100-0.5)+'%';hl.style.top=(b[1]*100-0.4)+'%';hl.style.width=((b[2]-b[0])*100+1)+'%';hl.style.height=((b[3]-b[1])*100+0.8)+'%';hl.classList.remove('hide');
+const v=$('view');v.scrollTo({top:b[1]*$('vwrap').clientHeight-v.clientHeight/3,left:b[0]*$('vwrap').clientWidth-v.clientWidth/3,behavior:'smooth'});
+if(innerWidth<900)v.scrollIntoView({behavior:'smooth',block:'start'})});
+$('mode').onchange=()=>{S.over[S.cur]=$('mode').value};
+$('bRe').onclick=()=>{if(S.run){$('stat').textContent='Re-read waits until the current reading finishes or is paused.';return}queue([S.cur])};
+$('bRev').onclick=()=>{const r=S.res[S.cur-1];if(!r)return;r.rev=!r.rev;savePage(S.cur);chip(S.cur);renderEd()};
+function pageText(r){if(!r)return'';if(r.mode==='table')return r.rows.map(row=>row.map(cellTxt).join('\t')).join('\n');return r.paras.map(p=>p.map(w=>w.t).join(' ')).join('\n\n')}
+async function copy(t,btn){try{await navigator.clipboard.writeText(t);const o=btn.textContent;btn.textContent='Copied';setTimeout(()=>btn.textContent=o,1500)}catch(e){btn.textContent='Copy blocked'}}
+$('bCopy').onclick=e=>copy(pageText(S.res[S.cur-1]),e.currentTarget);
+$('bCopyAll').onclick=e=>copy(allText(),e.currentTarget);
+function allText(){return S.res.map((r,i)=>r?`--- Page ${i+1} ---\n`+pageText(r):'').filter(Boolean).join('\n\n')}
+
+function markAll(root,term){const tw=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);const ns=[];while(tw.nextNode())ns.push(tw.currentNode);const lt=term.toLowerCase();
+ns.forEach(n=>{const s=n.textContent;const i=s.toLowerCase().indexOf(lt);if(i<0)return;const m=document.createElement('mark');const r=document.createRange();r.setStart(n,i);r.setEnd(n,i+term.length);r.surroundContents(m)})}
+function search(){const t=$('q').value.trim();S.term=t;const box=$('sres');if(!t){box.classList.add('hide');renderEd();return}
+const lt=t.toLowerCase();const hits=[];S.res.forEach((r,i)=>{if(!r)return;const tx=pageText(r).replace(/\s+/g,' ');let k=tx.toLowerCase().indexOf(lt);while(k>=0&&hits.length<300){hits.push([i+1,tx.slice(Math.max(0,k-50),k),tx.substr(k,t.length),tx.slice(k+t.length,k+t.length+50)]);k=tx.toLowerCase().indexOf(lt,k+1)}});
+box.innerHTML=hits.length?hits.map(h=>`<button data-p="${h[0]}"><b>Page ${h[0]}</b> · …${esc(h[1])}<mark>${esc(h[2])}</mark>${esc(h[3])}…</button>`).join(''):'<div class="empty">No matches in the pages read so far.</div>';box.classList.remove('hide');renderEd()}
+$('bQ').onclick=search;$('q').onkeydown=e=>{if(e.key==='Enter')search()};$('q').onsearch=search;
+$('sres').onclick=e=>{const b=e.target.closest('[data-p]');if(b)go(+b.dataset.p)};
+
+function gray(ctx,w,h){const d=ctx.getImageData(0,0,w,h).data;const g=new Uint8Array(w*h);for(let i=0,j=0;i<g.length;i++,j+=4)g[i]=(d[j]*77+d[j+1]*150+d[j+2]*29)>>8;return g}
+function otsu(g){const hs=new Float64Array(256);for(let i=0;i<g.length;i++)hs[g[i]]++;let sum=0;for(let i=0;i<256;i++)sum+=i*hs[i];let sb=0,wb=0,best=0,th=128;for(let t=0;t<256;t++){wb+=hs[t];if(!wb)continue;const wf=g.length-wb;if(!wf)break;sb+=t*hs[t];const mb=sb/wb,mf=(sum-sb)/wf,v=wb*wf*(mb-mf)*(mb-mf);if(v>best){best=v;th=t}}return th}
+function skew(c){const f=4,w=Math.floor(c.width/f),h=Math.floor(c.height/f);const sc=document.createElement('canvas');sc.width=w;sc.height=h;const x=sc.getContext('2d');x.drawImage(c,0,0,w,h);const g=gray(x,w,h);const th=otsu(g);
+const px=[],py=[];for(let y=0;y<h;y+=1)for(let i=0;i<w;i+=2)if(g[y*w+i]<th){px.push(i-w/2);py.push(y-h/2)}
+if(px.length<200)return 0;const step=Math.max(1,Math.floor(px.length/60000));let best=0,bs=-1;
+for(let a=-4;a<=4.001;a+=0.2){const r=a*Math.PI/180,s=Math.sin(r),co=Math.cos(r);const bins=new Float64Array(h*2+10);for(let k=0;k<px.length;k+=step){const yy=Math.round(-px[k]*s+py[k]*co+h);if(yy>=0&&yy<bins.length)bins[yy]++}let sc2=0;for(const v of bins)sc2+=v*v;if(sc2>bs){bs=sc2;best=a}}
+return Math.abs(best)<0.3?0:Math.round(best*10)/10}
+function prep(src,dpi,forced){
+let c=src,ang=0;
+if(SET.dsk){ang=skew(src);if(ang){const r=document.createElement('canvas');r.width=src.width;r.height=src.height;const x=r.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,r.width,r.height);x.translate(r.width/2,r.height/2);x.rotate(-ang*Math.PI/180);x.drawImage(src,-src.width/2,-src.height/2);c=r}}
+const w=c.width,h=c.height,ctx=c.getContext('2d');const g=gray(ctx,w,h);const bin=new Uint8Array(w*h);
+if(SET.bw){const W=w+1;const I=new Uint32Array(W*(h+1));for(let y=0;y<h;y++){let rs=0;for(let x=0;x<w;x++){rs+=g[y*w+x];I[(y+1)*W+x+1]=I[y*W+x+1]+rs}}
+const R=Math.max(7,Math.round(dpi/20)),C=12;for(let y=0;y<h;y++){const y0=Math.max(0,y-R),y1=Math.min(h,y+R+1);for(let x=0;x<w;x++){const x0=Math.max(0,x-R),x1=Math.min(w,x+R+1);const a=(y1-y0)*(x1-x0);const s=I[y1*W+x1]-I[y0*W+x1]-I[y1*W+x0]+I[y0*W+x0];const v=g[y*w+x];bin[y*w+x]=(v*a<(s-C*a)&&v<215)||v<50?1:0}}}
+else{const t=otsu(g);for(let i=0;i<g.length;i++)bin[i]=g[i]<t?1:0}
+if(SET.spk){for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x;if(!bin[i])continue;const n=bin[i-1]+bin[i+1]+bin[i-w]+bin[i+w]+bin[i-w-1]+bin[i-w+1]+bin[i+w-1]+bin[i+w+1];if(n<=1)bin[i]=0}}
+let cols=null,vlines=0,hl=0;
+if(SET.lin||forced==='table'){const L=Math.round(dpi*0.25);const mk=new Uint8Array(w*h);const vc=new Uint32Array(w);
+for(let y=0;y<h;y++){let s=-1;for(let x=0;x<=w;x++){const b=x<w&&bin[y*w+x];if(b&&s<0)s=x;else if(!b&&s>=0){if(x-s>=L){for(let k=s;k<x;k++)mk[y*w+k]=1;hl++}s=-1}}}
+for(let x=0;x<w;x++){let s=-1;for(let y=0;y<=h;y++){const b=y<h&&bin[y*w+x];if(b&&s<0)s=y;else if(!b&&s>=0){if(y-s>=L){for(let k=s;k<y;k++){mk[k*w+x]=2}vc[x]+=y-s}s=-1}}}
+const xs=[];const lim=h*0.12;for(let x=0;x<w;x++)if(vc[x]>lim)xs.push(x);
+const grp=[];xs.forEach(x=>{const l=grp[grp.length-1];if(l&&x-l[1]<=Math.round(dpi/30))l[1]=x;else grp.push([x,x])});vlines=grp.length;
+if(SET.lin||forced==='table'){for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x;if(mk[i]||mk[i-1]||mk[i+1]||mk[i-w]||mk[i+w])bin[i]=0}}
+const isT=forced==='table'||(forced!=='text'&&vlines>=3);
+if(isT){cols=grp.map(p=>(p[0]+p[1])/2/w);if(cols.length<2)cols=[0,1]}}
+const d=ctx.createImageData(w,h);for(let i=0,j=0;i<bin.length;i++,j+=4){const v=bin[i]?0:255;d.data[j]=d.data[j+1]=d.data[j+2]=v;d.data[j+3]=255}
+const out=document.createElement('canvas');out.width=w;out.height=h;out.getContext('2d').putImageData(d,0,0);
+return{c:out,cols,ang};}
+
+const UNIT=/^(m|m²|m³|m2|m3|no\.?|nr\.?|kg|t|sum|item|l|lm|ea|nos\.?|pcs)$/i;
+function fix(ws,tab){const out=[];for(let i=0;i<ws.length;i++){let w=ws[i];let t=w.t;
+if(tab)t=t.replace(/^[|\]\[}{]+|[|\]\[}{]+$/g,'');
+if(!t)continue;
+if(/^[~\-_|;:,.'"`»«¬§•=\\/()!©®“”‘’—–*^]+$/.test(t)&&(w.c<85||tab))continue;
+if(SET.con){
+if(/^m[*?"°'2²®]$/.test(t))t='m²';
+const su=t.match(/^([0-9IlOS|]{1,6})(m|m²|m³|no\.?|nr\.?)$/);if(su&&(/\d/.test(su[1])||tab))t=su[1].replace(/[Il|]/g,'1').replace(/O/g,'0').replace(/S/g,'5')+su[2];
+if(tab&&/^\d{1,3}(,\d{3})*,\d{2}$/.test(t))t=t.replace(/,(\d{2})$/,'.$1');else if(/^m[3³]$/.test(t))t='m³';
+const nx=ws[i+1]?ws[i+1].t.replace(/^[|\]\[}{]+/,''):'';
+if(UNIT.test(nx)&&/^[0-9IlO|S]{1,6}$/.test(t)&&/[IlO|S]/.test(t))t=t.replace(/[Il|]/g,'1').replace(/O/g,'0').replace(/S/g,'5');
+const m=t.match(/^(\d+)[\]\}\)\|]+(m|no\.?)?$/);if(m)t=m[1]+(m[2]?' '+m[2]:'');
+const pv=out[out.length-1];if(pv&&/^[\d.,]+$/.test(pv.t)&&/^(mv|rn|rm|ni|im)$/.test(t))t='m';}
+out.push({t,c:w.c,b:w.b})}return out}
+function box(b,W,H){return[+(b.x0/W).toFixed(4),+(b.y0/H).toFixed(4),+(b.x1/W).toFixed(4),+(b.y1/H).toFixed(4)]}
+
+async function getWorkers(){
+let n=SET.wk||((navigator.hardwareConcurrency||2)>=6&&!/Mobi|Android/i.test(navigator.userAgent)?3:((navigator.hardwareConcurrency||2)>=4?2:1));
+if(/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)&&!SET.wk)n=1;
+if(!S.lang){$('stat').textContent='Loading the reading engine: language data…';const t=await (await fetch(abs('lang/eng-best-int.b64.txt'))).text();const bin=atob(t.trim());const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);S.lang=u;
+await new Promise(res=>{try{const q=indexedDB.open('keyval-store');q.onupgradeneeded=()=>{if(!q.result.objectStoreNames.contains('keyval'))q.result.createObjectStore('keyval')};q.onsuccess=()=>{try{const tx=q.result.transaction('keyval','readwrite');tx.objectStore('keyval').put(u,'./eng.traineddata');tx.oncomplete=()=>{q.result.close();res()};tx.onerror=()=>res()}catch(e){res()}};q.onerror=()=>res()}catch(e){res()}})}
+while(S.workers.length<n){$('stat').textContent='Loading the reading engine'+(S.workers.length?' ('+(S.workers.length+1)+' of '+n+')':'')+'… first time only takes longer.';
+const w=await Tesseract.createWorker('eng',1,{workerPath:abs('lib/worker.min.js'),corePath:abs('lib/core/'),langPath:abs('lang'),cacheMethod:'readOnly',
+logger:m=>{if(m.status&&m.status.includes('loading')&&m.progress<1)$('stat').textContent='Loading the reading engine: '+m.status+' '+Math.round(m.progress*100)+'%'}});
+await w.setParameters({preserve_interword_spaces:'1'});S.workers.push({w,busy:false})}
+return S.workers.slice(0,n)}
+
+async function readPage(n,wk){
+const pg=await S.pdf.getPage(n);const dpi=SET.dpi;const vp=pg.getViewport({scale:dpi/72});
+const c=document.createElement('canvas');c.width=Math.floor(vp.width);c.height=Math.floor(vp.height);const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+await pg.render({canvasContext:x,viewport:vp}).promise;
+const P=prep(c,dpi,S.over[n]);c.width=1;
+const tab=!!P.cols;
+await wk.setParameters({tessedit_pageseg_mode:tab?'6':'3',user_defined_dpi:String(dpi)});
+const {data}=await wk.recognize(P.c,{},{text:true,blocks:true});
+const W=P.c.width,H=P.c.height;P.c.width=1;
+const lines=[];const paras=[];
+(data.blocks||[]).forEach(bl=>(bl.paragraphs||[]).forEach(pa=>{const pw=[];(pa.lines||[]).forEach(li=>{const lw=(li.words||[]).map(w=>({t:w.text,c:Math.round(w.confidence),b:box(w.bbox,W,H),cx:(w.bbox.x0+w.bbox.x1)/2/W}));lines.push({y:li.bbox.y0,ws:lw});
+lw.forEach((w,k)=>{const last=pw[pw.length-1];if(k===0&&last&&/[a-z]-$/.test(last.t)&&/^[a-z]/.test(w.t)){last.t=last.t.slice(0,-1)+w.t;last.c=Math.min(last.c,w.c);return}pw.push(w)})});
+const f=fix(pw,false).map(({t,c,b})=>({t,c,b}));if(f.length)paras.push(f)}));
+const all=lines.flatMap(l=>l.ws);const conf=all.length?Math.round(all.reduce((s,w)=>s+w.c,0)/all.length):0;
+const res={mode:tab?'table':'text',conf,ang:P.ang,dpi,rev:false};
+if(tab){const B=P.cols;const nc=B.length-1;lines.sort((a,b)=>a.y-b.y);const rows=[];let hdr=-1;
+lines.forEach(l=>{const row=Array.from({length:nc},()=>[]);fix(l.ws,true).forEach((w,k)=>{const cx=(w.b[0]+w.b[2])/2;if((cx<B[0]||cx>B[nc])&&(w.t.length<=2||w.c<60))return;let ci=0;while(ci<nc-1&&cx>B[ci+1])ci++;row[ci].push({t:w.t,c:w.c,b:w.b})});
+if(row.some(c=>c.length)){if(hdr<0&&row.some(c=>/description|amount/i.test(cellTxt(c))))hdr=rows.length;rows.push(row)}});
+rows.forEach(row=>{for(let j=0;j<nc-1;j++){const c=row[j];if(!c.length||row[j+1].length)continue;const w=c[c.length-1];const m=w.t.match(/^([\d.,]+)(m|m²|m³|no\.?|nr\.?)$/);if(m){w.t=m[1];row[j+1].push({t:m[2],c:w.c,b:w.b})}}});
+const kept=rows.filter(r=>r.some(c=>c.length));res.hdr=hdr>=0?kept.indexOf(rows[hdr]):-1;res.rows=kept;res.cw=B.slice(1).map((v,i)=>v-B[i])}
+else res.paras=paras;
+res.low=allWords(res).filter(w=>w.c<SET.thr).length;
+return res}
+
+let lock=null;
+async function queue(list){
+if(S.run||!list.length)return;S.run=true;S.pause=false;show('bPause',true);$('bPause').textContent='Pause';$('bStart').disabled=true;
+try{lock=await navigator.wakeLock?.request('screen')}catch(e){}
+let ws;try{ws=await getWorkers()}catch(e){$('stat').textContent='The reading engine could not load. Check your connection and reload the page.';fin();return}
+const q=list.slice();const total=q.length;let done=0;const t0=Date.now();
+const tick=()=>{const el=(Date.now()-t0)/1000;const per=done?el/done:0;const rem=per?Math.round(per*(total-done)/60):null;
+$('stat').textContent=S.pause?`Pausing after the current page${ws.length>1?'s':''}…`:`Reading ${done} of ${total} pages${rem!=null?` · about ${rem<1?'under a minute':rem+' min'} left`:''}`;updMeta()};
+tick();
+await Promise.all(ws.map(async o=>{while(q.length&&!S.pause){const n=q.shift();S.st[n-1]='wk';chip(n);if(n===S.cur)renderEd();
+try{S.res[n-1]=await readPage(n,o.w);S.st[n-1]='dn';savePage(n)}catch(e){S.st[n-1]='er';console.error(e)}
+done++;chip(n);if(n===S.cur)renderEd();tick()}}));
+const left=list.filter(n=>!S.res[n-1]).length;
+$('stat').textContent=S.pause?`Paused. ${doneCount()} of ${S.n} pages read. Press Read pages to continue.`:(left?`Finished with ${left} page${left>1?'s':''} that could not be read (red). Try Re-read on them.`:`Done. ${doneCount()} of ${S.n} pages read. Yellow pages have more uncertain words to check.`);
+fin()}
+function fin(){S.run=false;show('bPause',false);$('bStart').disabled=false;updMeta();try{lock&&lock.release()}catch(e){}lock=null}
+$('bStart').onclick=()=>{let a=+$('pFrom').value||1,b=+$('pTo').value||S.n;a=Math.max(1,Math.min(S.n,a));b=Math.max(a,Math.min(S.n,b));const l=[];for(let i=a;i<=b;i++)if(!S.res[i-1])l.push(i);
+if(!l.length){$('stat').textContent='Those pages are already read. Use Re-read on a page to read it again.';return}queue(l)};
+$('bPause').onclick=()=>{S.pause=true;$('bPause').textContent='Pausing…'};
+document.addEventListener('visibilitychange',async()=>{if(S.run&&document.visibilityState==='visible'&&!lock){try{lock=await navigator.wakeLock?.request('screen')}catch(e){}}});
+
+const X=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'');
+function runs(ws,mark,rp=''){const out=[];let cur=null;ws.forEach((w,i)=>{const lo=mark&&w.c<SET.thr;const t=(i?' ':'')+w.t;if(cur&&cur.lo===lo)cur.t+=t;else{cur={lo,t};out.push(cur)}});
+return out.map(r=>`<w:r><w:rPr>${rp}${r.lo?'<w:highlight w:val="yellow"/>':''}</w:rPr><w:t xml:space="preserve">${X(r.t)}</w:t></w:r>`).join('')}
+const P_=(inner,pp='')=>`<w:p><w:pPr>${pp}</w:pPr>${inner}</w:p>`;
+async function pageJpeg(n){const pg=await S.pdf.getPage(n);const vp=pg.getViewport({scale:1.4});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:vp}).promise;
+const b=await new Promise(r=>c.toBlob(r,'image/jpeg',0.6));return{b:new Uint8Array(await b.arrayBuffer()),w:c.width,h:c.height}}
+async function buildDocx(){
+const o={tab:$('oTab').checked,low:$('oLow').checked,mark:$('oMark').checked,img:$('oImg').checked};
+const zip=new JSZip();const rels=[];let body='';let first=true;let k=0;const pages=S.res.map((r,i)=>[i+1,r]).filter(p=>p[1]);
+for(const [n,r] of pages){k++;$('emsg').textContent=`Building Word file: page ${k} of ${pages.length}…`;
+if(!first)body+='<w:p><w:r><w:br w:type="page"/></w:r></w:p>';first=false;
+if(o.mark)body+=P_(`<w:r><w:rPr><w:color w:val="808080"/><w:sz w:val="16"/></w:rPr><w:t>Page ${n}</w:t></w:r>`,'<w:spacing w:after="120"/>');
+if(o.img){const im=await pageJpeg(n);const id='rIdI'+n;zip.file(`word/media/p${n}.jpeg`,im.b);rels.push(`<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/p${n}.jpeg"/>`);
+let cx=5943600,cy=Math.round(cx*im.h/im.w);if(cy>8000000){cx=Math.round(cx*8000000/cy);cy=8000000}
+body+=P_(`<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${n}" name="Page ${n}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${n}" name="p${n}.jpeg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`,'<w:jc w:val="center"/>');}
+if(r.mode==='table'&&o.tab&&r.rows.length){const nc=r.rows[0].length;const tot=9360;const cw=(r.cw&&r.cw.length===nc?r.cw:new Array(nc).fill(1/nc));const sm=cw.reduce((a,b)=>a+b,0);const tw=cw.map(v=>Math.max(300,Math.round(v/sm*tot)));
+const bd=['top','left','bottom','right','insideH','insideV'].map(s=>`<w:${s} w:val="single" w:sz="4" w:space="0" w:color="999999"/>`).join('');
+body+=`<w:tbl><w:tblPr><w:tblW w:w="${tot}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders>${bd}</w:tblBorders><w:tblCellMar><w:left w:w="60" w:type="dxa"/><w:right w:w="60" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${tw.map(v=>`<w:gridCol w:w="${v}"/>`).join('')}</w:tblGrid>`+
+r.rows.map((row,i)=>`<w:tr>${i===r.hdr?'<w:trPr><w:tblHeader/></w:trPr>':''}`+row.map((ws,j)=>{const num=ws.length&&/^[\d,.\s]+$/.test(cellTxt(ws));return`<w:tc><w:tcPr><w:tcW w:w="${tw[j]}" w:type="dxa"/>${i===r.hdr?'<w:shd w:val="clear" w:color="auto" w:fill="E8EAF2"/>':''}</w:tcPr>${P_(runs(ws,o.low,`<w:sz w:val="18"/>${i===r.hdr?'<w:b/>':''}`),`<w:spacing w:after="0"/>${num?'<w:jc w:val="right"/>':''}`)}</w:tc>`}).join('')+'</w:tr>').join('')+'</w:tbl>'+P_('');}
+else if(r.mode==='table'){r.rows.forEach(row=>{body+=P_(runs(row.flat(),o.low),'<w:spacing w:after="40"/>')})}
+else r.paras.forEach(p=>{body+=P_(runs(p,o.low))});
+await new Promise(r=>setTimeout(r,0))}
+const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${body}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+zip.file('[Content_Types].xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpeg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`);
+zip.file('_rels/.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`);
+zip.file('word/_rels/document.xml.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdS" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>${rels.join('')}</Relationships>`);
+zip.file('word/styles.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:sz w:val="22"/><w:szCs w:val="22"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>`);
+zip.file('word/document.xml',doc);
+return zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'})}
+const baseName=()=>S.name.replace(/\.pdf$/i,'').replace(/[^\p{L}\p{N} ._-]/gu,' ').replace(/\s+/g,' ').trim()||'document';
+let dlP=null;const DL=()=>dlP||(dlP=(async()=>{try{return window.claude?await window.claude.use('downloads'):null}catch(e){return null}})());
+async function save(name,data,btn){const dl=await DL();if(!dl){try{const blob=data instanceof Blob?data:new Blob([data],{type:'text/plain'});const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);$('emsg').textContent='Saved '+name+'. Check your Downloads folder.';return true}catch(e){$('emsg').textContent='Saving files isn\'t available here. Use Copy all text.';return false}}
+try{await dl.save({filename:name,data});$('emsg').textContent='Saved '+name+'.';return true}catch(e){$('emsg').textContent=e&&e.code==='declined'?'Save cancelled.':e&&e.code==='host_unavailable'?'This app can\'t save files. Open this page in a browser to save it.':'The file could not be saved ('+(e&&e.code||'error')+').';return false}}
+$('bDocx').onclick=async e=>{if(!doneCount()){$('emsg').textContent='Read some pages first.';return}const b=e.currentTarget;b.disabled=true;try{const blob=await buildDocx();await save(baseName()+' (OCR).docx',blob,b)}catch(er){console.error(er);$('emsg').textContent='The Word file could not be built.'}b.disabled=false};
+$('bTxt').onclick=async e=>{if(!doneCount()){$('emsg').textContent='Read some pages first.';return}await save(baseName()+' (OCR).txt',allText(),e.currentTarget)};
+DL();
+}
+</script>
+</body>
+</html>
