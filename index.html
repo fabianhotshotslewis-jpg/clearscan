@@ -203,9 +203,9 @@ table.boq tr.chk td:last-child::after{content:" check" attr(data-s);color:var(--
 <div class="end"><button class="pri" data-close="dHelp">Close</button></div>
 </div></div>
 
-<script src="lib/pdf.min.js"></script>
-<script src="lib/tesseract.min.js"></script>
-<script src="lib/jszip.min.js"></script>
+<script src="pdf.min.js"></script>
+<script src="tesseract.min.js"></script>
+<script src="jszip.min.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -218,7 +218,7 @@ const setIds={dpi:'sDpi',bw:'sBw',dsk:'sDsk',spk:'sSpk',lin:'sLin',con:'sCon',th
 for(const k in setIds){const el=$(setIds[k]);if(el.type==='checkbox')el.checked=SET[k];else el.value=String(SET[k]);
 el.onchange=()=>{SET[k]=el.type==='checkbox'?el.checked:Number(el.value);try{localStorage.setItem('cs_set',JSON.stringify(SET))}catch(e){}if(k==='thr')renderEd()}}
 
-try{pdfjsLib.GlobalWorkerOptions.workerSrc=abs('lib/pdf.worker.min.js')}catch(e){}
+try{pdfjsLib.GlobalWorkerOptions.workerSrc=abs('pdf.worker.min.js')}catch(e){}
 
 let db=null;
 function idb(){return new Promise(r=>{try{const q=indexedDB.open('clearscan',1);q.onupgradeneeded=()=>q.result.createObjectStore('pages');q.onsuccess=()=>{db=q.result;r(db)};q.onerror=()=>r(null)}catch(e){r(null)}})}
@@ -372,10 +372,10 @@ function box(b,W,H){return[+(b.x0/W).toFixed(4),+(b.y0/H).toFixed(4),+(b.x1/W).t
 async function getWorkers(){
 let n=SET.wk||((navigator.hardwareConcurrency||2)>=6&&!/Mobi|Android/i.test(navigator.userAgent)?3:((navigator.hardwareConcurrency||2)>=4?2:1));
 if(/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)&&!SET.wk)n=1;
-if(!S.lang){$('stat').textContent='Loading the reading engine: language data…';const t=await (await fetch(abs('lang/eng-best-int.b64.txt'))).text();const bin=atob(t.trim());const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);S.lang=u;
+if(!S.lang){$('stat').textContent='Loading the reading engine: language data…';const t=await (await fetch(abs('eng-best-int.b64.txt'))).text();const bin=atob(t.trim());const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);S.lang=u;
 await new Promise(res=>{try{const q=indexedDB.open('keyval-store');q.onupgradeneeded=()=>{if(!q.result.objectStoreNames.contains('keyval'))q.result.createObjectStore('keyval')};q.onsuccess=()=>{try{const tx=q.result.transaction('keyval','readwrite');tx.objectStore('keyval').put(u,'./eng.traineddata');tx.oncomplete=()=>{q.result.close();res()};tx.onerror=()=>res()}catch(e){res()}};q.onerror=()=>res()}catch(e){res()}})}
 while(S.workers.length<n){$('stat').textContent='Loading the reading engine'+(S.workers.length?' ('+(S.workers.length+1)+' of '+n+')':'')+'… first time only takes longer.';
-const w=await Tesseract.createWorker('eng',1,{workerPath:abs('lib/worker.min.js'),corePath:abs('lib/core/'),langPath:abs('lang'),cacheMethod:'readOnly',
+const w=await Tesseract.createWorker('eng',1,{workerPath:abs('worker.min.js'),corePath:abs('./'),langPath:abs('./'),cacheMethod:'readOnly',
 logger:m=>{if(m.status&&m.status.includes('loading')&&m.progress<1)$('stat').textContent='Loading the reading engine: '+m.status+' '+Math.round(m.progress*100)+'%'}});
 await w.setParameters({preserve_interword_spaces:'1'});S.workers.push({w,busy:false})}
 return S.workers.slice(0,n)}
