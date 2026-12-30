@@ -1,0 +1,23 @@
+{
+  "name": "clearscan-desktop",
+  "productName": "CLEARSCAN",
+  "version": "1.0.0",
+  "description": "CLEARSCAN OCR and PDF signing — Windows desktop app",
+  "main": "main.js",
+  "author": "CLEARSCAN",
+  "scripts": {
+    "prepare-app": "node prepare.js",
+    "start": "npm run prepare-app && electron .",
+    "dist": "npm run prepare-app && electron-builder --win --x64"
+  },
+  "devDependencies": { "electron": "^33.2.0", "electron-builder": "^25.1.8" },
+  "build": {
+    "appId": "com.clearscan.ocr",
+    "productName": "CLEARSCAN",
+    "files": ["main.js", "updater.js", "app/**/*"],
+    "directories": { "output": "dist" },
+    "win": { "icon": "app/icons/icon.ico", "target": [{ "target": "nsis", "arch": ["x64"] }, { "target": "portable", "arch": ["x64"] }] },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "shortcutName": "CLEARSCAN", "artifactName": "CLEARSCAN-Setup.exe" },
+    "portable": { "artifactName": "CLEARSCAN-portable.exe" }
+  }
+}

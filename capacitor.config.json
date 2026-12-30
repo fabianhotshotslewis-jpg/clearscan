@@ -1,0 +1,6 @@
+{
+  "appId": "com.clearscan.ocr",
+  "appName": "CLEARSCAN",
+  "webDir": "www",
+  "android": { "backgroundColor": "#1d2bd8" }
+}

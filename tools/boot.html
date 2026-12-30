@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CLEARSCAN</title>
+<style>html{background:#1d2bd8}</style></head><body><script>
+/* Starts the newest verified copy of the app; falls back to the copy inside the APK. */
+(() => {
+  const REPO = 'fabianhotshotslewis-jpg/clearscan';
+  const FEED = `https://raw.githubusercontent.com/${REPO}/live/update.json`;
+  const RAW = (sha, p) => `https://raw.githubusercontent.com/${REPO}/${sha}/${p === 'app.html' ? 'index.html' : p}`;
+  const K = 'cs.lv.';
+  const lg = k => { try { return localStorage.getItem(K + k) } catch (e) { return null } };
+  const lset = (k, v) => { try { v == null ? localStorage.removeItem(K + k) : localStorage.setItem(K + k, v) } catch (e) {} };
+  const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+  const sha = async buf => hex(await crypto.subtle.digest('SHA-256', buf));
+  let dbp = null;
+  const db = () => dbp || (dbp = new Promise((res, rej) => { const r = indexedDB.open('cs-live', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error) }));
+  const op = async (mode, fn) => { const d = await db(); return new Promise((res, rej) => { const t = d.transaction('f', mode); const q = fn(t.objectStore('f')); t.oncomplete = () => res(q && q.result); t.onerror = t.onabort = () => rej(t.error) }) };
+  const get = k => op('readonly', s => s.get(k)), put = (k, v) => op('readwrite', s => s.put(v, k)), del = k => op('readwrite', s => s.delete(k)), keys = () => op('readonly', s => s.getAllKeys());
+
+  async function boot() {
+    const base = await (await fetch('update.json')).json();
+    let cur = base, html = null;
+    try {
+      const m = await get('manifest');
+      if (m && m.build > base.build) {
+        const tries = +(lg('try') || 0);
+        if (tries >= 2) { lset('bad', m.build); lset('try', null); await del('manifest') }
+        else {
+          const h = m.files['app.html'];
+          html = h === base.files['app.html'] ? await (await fetch('app.html')).text() : await get(h);
+          if (html) { cur = m; lset('try', tries + 1) }
+        }
+      } else if (m) await del('manifest');
+    } catch (e) { html = null; cur = base }
+    if (!html) { cur = base; html = await (await fetch('app.html')).text() }
+    const L = window.__LIVE = {
+      build: cur.build, apkBuild: base.build,
+      has: p => !!cur.files[p] && cur.files[p] !== base.files[p],
+      json: async p => { const t = await get(cur.files[p]); if (!t) throw new Error(p); return JSON.parse(t) },
+      ok: () => lset('try', null),
+      check: async () => {
+        const m = await (await fetch(FEED + '?t=' + Date.now(), { cache: 'no-store' })).json();
+        const out = { latest: m.build, ready: false, apk: m.native !== base.native && m.build > base.build ? m.apk : null };
+        if (!(m.build > cur.build) || String(m.build) === lg('bad')) return out;
+        const have = new Set(await keys());
+        for (const [p, h] of Object.entries(m.files)) {
+          if (h === base.files[p] || have.has(h)) continue;
+          const buf = await (async r => { if (!r.ok) throw new Error(p + ' ' + r.status); return r.arrayBuffer() })(await fetch(RAW(m.commit, p)));
+          if (await sha(buf) !== h) throw new Error('checksum ' + p);
+          await put(h, new TextDecoder().decode(buf)); have.add(h);
+        }
+        await put('manifest', m); lset('try', null); out.ready = true;
+        const keep = new Set(['manifest', ...Object.values(m.files), ...Object.values(cur.files)]);
+        for (const k of have) if (!keep.has(k)) await del(k);
+        return out;
+      }
+    };
+    document.open(); document.write(html); document.close();
+  }
+  boot().catch(() => location.replace('app.html'));
+})();
+</script></body></html>

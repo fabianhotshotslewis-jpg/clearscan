@@ -1,0 +1,28 @@
+name: Build Windows app
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+    # the installer only needs rebuilding when the Windows shell changes; studio updates reach the app by itself
+    branches: [main]
+    paths: ['.github/workflows/build-windows.yml', 'desktop/**']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Build installer + portable exe
+        working-directory: desktop
+        run: |
+          npm install
+          npm run dist
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: win-${{ github.run_number }}
+          name: CLEARSCAN Windows build ${{ github.run_number }}
+          files: desktop/dist/*.exe
