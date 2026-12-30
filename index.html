@@ -6,7 +6,7 @@
 <title>CLEARSCAN OCR</title>
 <meta name="claude:search" content="A free OCR reader that turns scanned PDF documents such as contracts and bills of quantities into editable text and Word files, with no page limits. The person opens a PDF, reads all pages on their own device, reviews uncertain words highlighted in yellow beside the page image, and exports a .docx with tables. Clean blue and white workspace, similar to ABBYY FineReader or Adobe Acrobat OCR.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Spectral:wght@500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Spectral:wght@500&family=Dancing+Script:wght@600&family=Great+Vibes&family=Caveat:wght@600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0e18);--ink:light-dark(#14110f,#ecebf5);--mut:light-dark(#5b5f6b,#a4a8b8);--line:light-dark(#d9dbe2,#2c2f45);--pane:light-dark(#f3f4f7,#161828);--blue:#1d2bd8;--blueT:light-dark(#1d2bd8,#9aa3ff);--low:light-dark(#ffe45c,#7a6400);--lowInk:light-dark(#3a2e00,#fff3b0);--ok:light-dark(#0f7a3d,#5fd38f);--okBg:light-dark(#d6f5e1,#123a24);--warn:light-dark(#8a5a00,#ffcf6b);--warnBg:light-dark(#ffeeb8,#3d2f08);--bad:light-dark(#b3261e,#ff8a80);--badBg:light-dark(#fde2df,#3d1512)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -34,9 +34,11 @@ header button.ghost{background:transparent;color:#fff;border-color:#ffffff80}
 <header><div class="in">
 <h1>CLEARSCAN OCR<small>Scanned PDF to text and Word, no page limits</small></h1>
 <button id="bOpen">Open PDF</button>
+<button class="ghost" id="bSign">Sign PDF</button>
 <button class="ghost" id="bSet">Settings</button>
 <button class="ghost" id="bHelp">How to use</button>
 <input type="file" id="fIn" accept="application/pdf,.pdf" class="hide">
+<input type="file" id="fSign" accept="application/pdf,.pdf" class="hide">
 </div></header>
 
 <style>
@@ -199,10 +201,60 @@ table.boq tr.chk td:last-child::after{content:" check" attr(data-s);color:var(--
 <h4>3. Review</h4><p>Tap a page number to see the page image beside its text. Words the reader is unsure of are yellow. Tap a yellow word to see where it is on the page, then type the correction straight into the text. In tables, rows where Qty × Rate doesn't match Amount (or Qty is missing) are shown in red, with the quantity that Amount ÷ Rate gives, which usually points to the misread figure. Press Mark reviewed when a page is checked.</p>
 <h4>4. Layout</h4><p>Pages with ruled tables, such as BOQs, are read as tables automatically. If a page comes out wrong, set Force text or Force table and press Re-read.</p>
 <h4>5. Export</h4><p>Export Word creates a .docx with paragraphs, tables and page breaks. Turn on Include page images to put each scanned page above its text. Export text and Copy all text give plain text.</p>
+<h4>Sign a document</h4><p>Press Sign PDF. It uses the PDF you have open, or asks you to choose one. Press Add signature: the first time, draw your signature with your finger or mouse, type your name in a handwriting style, or use a photo of your signature on white paper. Tick Remember on this device and it is used straight away next time. Drag a signature to move it and drag its corner to resize it. Add initials, Add date and Add text work the same way; double-click text to change it. Initials on every page puts your initials on each page in the same spot as the ones you placed. Press Save signed PDF to save a copy with "(signed)" in its name. The signature is drawn onto the page; this is not a certificate-based digital signature.</p>
 <h4>Tips</h4><ul><li>Large documents read much faster on a computer.</li><li>Use Search to find a clause or figure across all read pages.</li><li>Handwriting, stamps and very poor faxes will still need checking.</li></ul>
 <div class="end"><button class="pri" data-close="dHelp">Close</button></div>
 </div></div>
 
+
+<style>
+#sgn{position:fixed;inset:0;z-index:8;background:var(--pane);display:flex;flex-direction:column}
+.sgbar{background:var(--blue);color:#fff;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px}
+.sgbar b{font:500 20px Spectral,serif;margin-right:4px}
+.sgbar .nm{flex:1;opacity:.85;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:80px}
+.sgbar button{background:#fff;color:var(--blue);border-color:#fff}
+.sgbar button.ghost{background:transparent;color:#fff;border-color:#ffffff80}
+.sgbar button.pri{background:#0a7d3e;border-color:#0a7d3e;color:#fff}
+#sgMsg{padding:6px 14px;font-size:14px;color:var(--ink);background:var(--bg);border-bottom:1px solid var(--line)}
+#sgBody{flex:1;overflow:auto;padding:16px}
+#sgPages{max-width:900px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+.sgpage{position:relative;background:#fff;box-shadow:0 1px 6px #0004;width:100%}
+.sgpage canvas{position:absolute;inset:0;width:100%;height:100%}
+.sglayer{position:absolute;inset:0;touch-action:pan-y}
+.sgpn{position:absolute;right:0;bottom:-18px;font-size:12px;color:var(--mut)}
+.sgit{position:absolute;border:1.5px dashed transparent;cursor:move;touch-action:none;user-select:none}
+.sgit img{width:100%;height:100%;display:block;pointer-events:none}
+.sgit.on{border-color:#1d2bd8;background:#1d2bd810}
+.sgtx{white-space:pre;font-family:Helvetica,Arial,sans-serif;color:#0a1240;padding:0 2px;outline:none;min-height:100%}
+.sgtx[contenteditable=true]{cursor:text;background:#fff;box-shadow:0 0 0 2px #1d2bd8}
+.sgx,.sgrs{display:none}
+.sgit.on .sgx{display:grid;place-items:center;position:absolute;top:-14px;right:-14px;width:26px;height:26px;min-height:0;padding:0;border-radius:50%;background:#b91c1c;border:0;color:#fff;font-size:17px;line-height:1}
+.sgit.on .sgrs{display:block;position:absolute;right:-8px;bottom:-8px;width:16px;height:16px;background:#1d2bd8;border:2px solid #fff;border-radius:3px;cursor:nwse-resize}
+#dPad .dlg{max-width:640px}
+.ptabs{display:flex;gap:6px;margin-bottom:10px}.ptabs button[aria-pressed=true],.inks button[aria-pressed=true],#padFonts button[aria-pressed=true]{background:var(--blue);color:#fff;border-color:var(--blue)}
+#padCan{width:100%;background:#fff;border:1px solid var(--line);border-radius:10px;touch-action:none;display:block;cursor:crosshair}
+.prow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}.prow .sp{flex:1}
+#padName{width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg);color:var(--ink)}
+#padFonts{display:flex;flex-direction:column;gap:6px;margin-top:8px}#padFonts button{font-size:34px;min-height:64px;background:#fff;text-align:left}#padFonts button[aria-pressed=true]{background:#fff;color:inherit;box-shadow:0 0 0 3px var(--blue)}
+#padUpPrev{margin-top:8px;background:repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0/16px 16px;border-radius:8px;text-align:center}
+#padSaved{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;font-size:14px;color:var(--mut)}#padSaved img{max-height:44px;background:#fff;border:1px solid var(--line);border-radius:6px;padding:2px}#padSaved button{min-height:34px;font-size:14px}
+</style>
+<div id="sgn" class="hide">
+<div class="sgbar"><b>Sign</b><span class="nm" id="sgName"></span>
+<button id="sgSig">Add signature</button><button id="sgIni">Add initials</button><button id="sgDate">Add date</button><button id="sgText">Add text</button><button class="ghost" id="sgEvery">Initials on every page</button><button class="ghost" id="sgMine">New signature</button><button class="ghost" id="sgOpen">Other PDF</button><button class="pri" id="sgSave" disabled>Save signed PDF</button><button class="ghost" id="sgClose">Close</button></div>
+<div id="sgMsg"></div>
+<div id="sgBody"><div id="sgPages"></div></div>
+</div>
+<div class="ov hide" id="dPad"><div class="dlg" role="dialog" aria-labelledby="padTitle">
+<h3 id="padTitle">Your signature</h3>
+<div id="padSaved"></div>
+<div class="ptabs"><button data-pt="draw" aria-pressed="true">Draw</button><button data-pt="type" aria-pressed="false">Type</button><button data-pt="up" aria-pressed="false">Photo</button></div>
+<div id="pt-draw"><canvas id="padCan"></canvas><div class="prow"><span>Sign above the line</span><span class="sp"></span><button id="padUndo">Undo</button><button id="padClear">Clear</button></div></div>
+<div id="pt-type" class="hide"><input id="padName" autocomplete="name" placeholder="Your full name"><div id="padFonts"></div></div>
+<div id="pt-up" class="hide"><p style="margin:0 0 8px">Sign on white paper, take a photo, then choose it here.</p><input type="file" id="padFile" accept="image/*"><div class="prow"><label><input type="checkbox" id="padWhite" checked> Remove the white paper</label></div><div id="padUpPrev"></div></div>
+<div class="prow"><span>Ink</span><span class="inks" style="display:flex;gap:6px"><button data-ink="#0b1f6b" aria-pressed="true">Blue</button><button data-ink="#111111" aria-pressed="false">Black</button></span><span class="sp"></span><label><input type="checkbox" id="padKeep" checked> Remember on this device</label></div>
+<div class="end" style="gap:8px"><button id="padCancel">Cancel</button><button class="pri" id="padUse">Use it</button></div>
+</div></div>
 <script src="pdf.min.js"></script>
 <script src="tesseract.min.js"></script>
 <script src="jszip.min.js"></script>
@@ -239,6 +291,7 @@ async function openFile(f){
 if(S.run){S.pause=true}
 $('engine').textContent='Opening '+f.name+'…';
 try{
+window.CS_FILE=f;
 const buf=await f.arrayBuffer();
 S.pdf=await pdfjsLib.getDocument({data:new Uint8Array(buf)}).promise;
 }catch(e){$('engine').textContent='That file could not be opened as a PDF.';return}
@@ -463,5 +516,6 @@ $('bTxt').onclick=async e=>{if(!doneCount()){$('emsg').textContent='Read some pa
 DL();
 }
 </script>
+<script src="sign.js"></script>
 </body>
 </html>
