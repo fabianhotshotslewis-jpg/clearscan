@@ -34,10 +34,10 @@ header button.ghost{background:transparent;color:#fff;border-color:#ffffff80}
 <header><div class="in">
 <h1>CLEARSCAN OCR<small>Scanned PDF to text and Word, no page limits</small></h1>
 <button id="bOpen">Open PDF</button>
-<button class="ghost" id="bSign">Sign PDF</button>
+<button class="ghost" id="bSign">Sign document</button>
 <button class="ghost" id="bSet">Settings</button>
 <button class="ghost" id="bHelp">How to use</button>
-<input type="file" id="fIn" accept="application/pdf,.pdf" class="hide">
+<input type="file" id="fIn" accept="application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="hide">
 <input type="file" id="fSign" accept="application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="hide">
 </div></header>
 
@@ -201,7 +201,7 @@ table.boq tr.chk td:last-child::after{content:" check" attr(data-s);color:var(--
 <h4>3. Review</h4><p>Tap a page number to see the page image beside its text. Words the reader is unsure of are yellow. Tap a yellow word to see where it is on the page, then type the correction straight into the text. In tables, rows where Qty × Rate doesn't match Amount (or Qty is missing) are shown in red, with the quantity that Amount ÷ Rate gives, which usually points to the misread figure. Press Mark reviewed when a page is checked.</p>
 <h4>4. Layout</h4><p>Pages with ruled tables, such as BOQs, are read as tables automatically. If a page comes out wrong, set Force text or Force table and press Re-read.</p>
 <h4>5. Export</h4><p>Export Word creates a .docx with paragraphs, tables and page breaks. Turn on Include page images to put each scanned page above its text. Export text and Copy all text give plain text.</p>
-<h4>Sign a document</h4><p>Press Sign PDF. It uses the PDF you have open, or asks you to choose one; use Other file to sign a Word document (.docx) instead. A signed Word file stays a Word file you can still edit. Press Add signature: the first time, draw your signature with your finger or mouse, type your name in a handwriting style, or use a photo of your signature on white paper. Tick Remember on this device and it is used straight away next time. Drag a signature to move it and drag its corner to resize it. Add initials, Add date and Add text work the same way; double-click text to change it. Initials on every page puts your initials on each page in the same spot as the ones you placed. Press Save signed copy to save a copy with "(signed)" in its name. The signature is drawn onto the page; this is not a certificate-based digital signature.</p>
+<h4>Sign a document</h4><p>Press Sign document and choose a PDF or a Word document (.docx). A Word file opened or dropped on the main screen goes straight to signing. A signed Word file stays a Word file you can still edit. Press Add signature: the first time, draw your signature with your finger or mouse, type your name in a handwriting style, or use a photo of your signature on white paper. Tick Remember on this device and it is used straight away next time. Drag a signature to move it and drag its corner to resize it. Add initials, Add date and Add text work the same way; double-click text to change it. Initials on every page puts your initials on each page in the same spot as the ones you placed. Press Save signed copy to save a copy with "(signed)" in its name. The signature is drawn onto the page; this is not a certificate-based digital signature.</p>
 <h4>Tips</h4><ul><li>Large documents read much faster on a computer.</li><li>Use Search to find a clause or figure across all read pages.</li><li>Handwriting, stamps and very poor faxes will still need checking.</li></ul>
 <div class="end"><button class="pri" data-close="dHelp">Close</button></div>
 </div></div>
@@ -314,6 +314,7 @@ dz.ondragover=e=>{e.preventDefault();dz.classList.add('over')};dz.ondragleave=()
 dz.ondrop=e=>{e.preventDefault();dz.classList.remove('over');const f=e.dataTransfer.files[0];if(f)openFile(f)};
 
 async function openFile(f){
+if(/\.docx?$/i.test(f.name)&&window.CS_SIGN){window.CS_SIGN(f);return}
 if(S.run){S.pause=true}
 $('engine').textContent='Opening '+f.name+'…';
 try{
@@ -554,7 +555,8 @@ let uid = 0;
 const msg = t => { $('sgMsg').textContent = t };
 
 /* ---------- open ---------- */
-$('bSign').onclick = () => { if (window.CS_FILE) openSign(window.CS_FILE); else $('fSign').click() };
+$('bSign').onclick = () => $('fSign').click();
+window.CS_SIGN = f => openSign(f);
 $('fSign').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) openSign(f) };
 $('sgOpen').onclick = () => $('fSign').click();
 $('sgClose').onclick = () => { if (G.items.length && !confirm('Close without saving? The signatures you placed will be lost.')) return; closeSign() };
