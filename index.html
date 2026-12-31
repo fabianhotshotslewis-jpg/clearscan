@@ -201,7 +201,7 @@ table.boq tr.chk td:last-child::after{content:" check" attr(data-s);color:var(--
 <h4>3. Review</h4><p>Tap a page number to see the page image beside its text. Words the reader is unsure of are yellow. Tap a yellow word to see where it is on the page, then type the correction straight into the text. In tables, rows where Qty × Rate doesn't match Amount (or Qty is missing) are shown in red, with the quantity that Amount ÷ Rate gives, which usually points to the misread figure. Press Mark reviewed when a page is checked.</p>
 <h4>4. Layout</h4><p>Pages with ruled tables, such as BOQs, are read as tables automatically. If a page comes out wrong, set Force text or Force table and press Re-read.</p>
 <h4>5. Export</h4><p>Export Word creates a .docx with paragraphs, tables and page breaks. Turn on Include page images to put each scanned page above its text. Export text and Copy all text give plain text.</p>
-<h4>Sign a document</h4><p>Press Sign document and choose a PDF or a Word document (.docx). A Word file opened or dropped on the main screen goes straight to signing. A signed Word file stays a Word file you can still edit. Press Add signature: the first time, draw your signature with your finger or mouse, type your name in a handwriting style, or use a photo of your signature on white paper. Tick Remember on this device and it is used straight away next time. Drag a signature to move it and drag its corner to resize it. Add initials, Add date and Add text work the same way; double-click text to change it. Initials on every page puts your initials on each page in the same spot as the ones you placed. Press Save signed copy to save a copy with "(signed)" in its name. The signature is drawn onto the page; this is not a certificate-based digital signature.</p>
+<h4>Sign a document</h4><p>Press Sign document and choose a PDF or a Word document (.docx). A Word file opened or dropped on the main screen goes straight to signing. A signed Word file stays a Word file you can still edit. Press Add signature: the first time, draw your signature with your finger or mouse, type your name in a handwriting style, or use a photo of your signature on white paper. Tick Remember on this device and it is used straight away next time. To use the same signature on your phone and computer, press Send my signature in the signature box, send the file to yourself, then on the other device open the signature box and press Load signature file. Drag a signature to move it and drag its corner to resize it. Add initials, Add date and Add text work the same way; double-click text to change it. Initials on every page puts your initials on each page in the same spot as the ones you placed. Press Save signed copy to save a copy with "(signed)" in its name. The signature is drawn onto the page; this is not a certificate-based digital signature.</p>
 <h4>Tips</h4><ul><li>Large documents read much faster on a computer.</li><li>Use Search to find a clause or figure across all read pages.</li><li>Handwriting, stamps and very poor faxes will still need checking.</li></ul>
 <div class="end"><button class="pri" data-close="dHelp">Close</button></div>
 </div></div>
@@ -238,6 +238,7 @@ table.boq tr.chk td:last-child::after{content:" check" attr(data-s);color:var(--
 #padName{width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg);color:var(--ink)}
 #padFonts{display:flex;flex-direction:column;gap:6px;margin-top:8px}#padFonts button{font-size:34px;min-height:64px;background:#fff;text-align:left}#padFonts button[aria-pressed=true]{background:#fff;color:inherit;box-shadow:0 0 0 3px var(--blue)}
 #padUpPrev{margin-top:8px;background:repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0/16px 16px;border-radius:8px;text-align:center}
+#padMove{margin:-4px 0 10px;font-size:14px;color:var(--mut);display:flex;gap:8px;align-items:center;flex-wrap:wrap}#padMove button{min-height:34px;font-size:14px}
 #padSaved{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;font-size:14px;color:var(--mut)}#padSaved img{max-height:44px;background:#fff;border:1px solid var(--line);border-radius:6px;padding:2px}#padSaved button{min-height:34px;font-size:14px}
 </style>
 <div id="sgn" class="hide">
@@ -249,6 +250,7 @@ table.boq tr.chk td:last-child::after{content:" check" attr(data-s);color:var(--
 <div class="ov hide" id="dPad"><div class="dlg" role="dialog" aria-labelledby="padTitle">
 <h3 id="padTitle">Your signature</h3>
 <div id="padSaved"></div>
+<div id="padMove"><span>Use it on your other device:</span><button id="mvSend">Send my signature</button><button id="mvLoad">Load signature file</button><input type="file" id="mvFile" accept=".json,application/json" class="hide"></div>
 <div class="ptabs"><button data-pt="draw" aria-pressed="true">Draw</button><button data-pt="type" aria-pressed="false">Type</button><button data-pt="up" aria-pressed="false">Photo</button></div>
 <div id="pt-draw"><canvas id="padCan"></canvas><div class="prow"><span>Sign above the line</span><span class="sp"></span><button id="padUndo">Undo</button><button id="padClear">Clear</button></div></div>
 <div id="pt-type" class="hide"><input id="padName" autocomplete="name" placeholder="Your full name"><div id="padFonts"></div></div>
@@ -726,6 +728,7 @@ const pad = $('padCan'), px = pad.getContext('2d'); let ink = '#0b1f6b', strokes
 function openPad(kind) {
   padKind = kind; $('padTitle').textContent = kind === 'ini' ? 'Your initials' : 'Your signature'; $('padName').placeholder = kind === 'ini' ? 'Your initials, e.g. F.L.' : 'Your full name';
   const saved = store.get(kind === 'ini' ? 'cs-ini' : 'cs-sig'); $('padSaved').innerHTML = saved ? '<span>Saved on this device:</span><img alt="" src="' + saved + '"><button id="padForget">Remove it</button>' : '';
+  $('mvSend').disabled = !(store.get('cs-sig') || store.get('cs-ini'));
   if (saved) $('padForget').onclick = () => { store.set(kind === 'ini' ? 'cs-ini' : 'cs-sig', null); openPad(kind) };
   strokes = []; upImg = null; $('padUpPrev').innerHTML = ''; setTab(tab); $('dPad').classList.remove('hide'); sizePad();
 }
@@ -763,6 +766,22 @@ $('padUse').onclick = async () => {
   $('dPad').classList.add('hide'); if (G.pages.length) addImage(url, padKind);
 };
 $('padCancel').onclick = () => $('dPad').classList.add('hide');
+
+/* ---------- move signature to another device (by file) ---------- */
+$('mvSend').onclick = async () => {
+  const sig = store.get('cs-sig'), ini = store.get('cs-ini'); if (!sig && !ini) return alert('Make and remember your signature first.');
+  await saveFile('My signature - CLEARSCAN.json', new TextEncoder().encode(JSON.stringify({ app: 'clearscan-sign', v: 1, sig, ini })), 'application/json');
+  alert('Send this file to yourself (WhatsApp, email, USB), then on the other device press Load signature file. Keep the file private: it holds your signature.');
+};
+$('mvLoad').onclick = () => $('mvFile').click();
+$('mvFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  let o; try { o = JSON.parse(await f.text()) } catch (er) { return alert('That is not a CLEARSCAN signature file.') }
+  const ok = v => v == null || (typeof v === 'string' && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(v) && v.length < 3e6);
+  if (o.app !== 'clearscan-sign' || !(o.sig || o.ini) || !ok(o.sig) || !ok(o.ini)) return alert('That is not a CLEARSCAN signature file.');
+  if (o.sig) store.set('cs-sig', o.sig); if (o.ini) store.set('cs-ini', o.ini);
+  openPad(padKind); msg((o.sig ? 'Signature' : '') + (o.sig && o.ini ? ' and initials' : o.ini ? 'Initials' : '') + ' loaded. Press Add signature to use it.');
+};
 
 /* ---------- save ---------- */
 let libP = null;
